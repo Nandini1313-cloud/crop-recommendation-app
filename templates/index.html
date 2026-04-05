@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>CropSense AI — Live Monitor</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#050c05;--panel:#0a140a;--green:#4ade80;--green2:#22c55e;--green3:#16a34a;
+  --blue:#38bdf8;--amber:#fbbf24;--red:#f87171;--purple:#a78bfa;
+  --text:#f0fdf4;--muted:#4b5563;--muted2:#6b7280;--muted3:#9ca3af;
+  --border:rgba(74,222,128,0.12);--border2:rgba(74,222,128,0.22);
+}
+html,body{min-height:100%;background:var(--bg);color:var(--text);font-family:'Outfit',sans-serif;overflow-x:hidden;}
+body::before{
+  content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(ellipse 65% 55% at 50% -5%,rgba(34,197,94,0.13),transparent 65%),
+    radial-gradient(ellipse 40% 35% at 0% 80%,rgba(56,189,248,0.05),transparent 55%),
+    radial-gradient(ellipse 40% 35% at 100% 80%,rgba(167,139,250,0.04),transparent 55%);
+}
+body::after{
+  content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:linear-gradient(rgba(74,222,128,0.025) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(74,222,128,0.025) 1px,transparent 1px);
+  background-size:52px 52px;
+}
+.wrap{position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column;max-width:1140px;margin:0 auto;padding:0 1.5rem;}
+
+/* HEADER */
+header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:1.1rem 0;border-bottom:1px solid var(--border);margin-bottom:2rem;
+}
+.brand{display:flex;align-items:center;gap:13px;}
+.brand-icon{
+  width:42px;height:42px;border-radius:12px;font-size:1.35rem;
+  background:linear-gradient(135deg,#4ade80,#15803d);
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 0 28px rgba(74,222,128,0.5),0 0 56px rgba(74,222,128,0.15);
+}
+.brand-name{font-family:'Space Grotesk',sans-serif;font-size:1.3rem;font-weight:700;letter-spacing:-0.03em;}
+.brand-name span{color:var(--green);}
+.brand-sub{font-size:0.58rem;letter-spacing:0.14em;text-transform:uppercase;color:var(--muted2);margin-top:2px;}
+.hdr-r{display:flex;align-items:center;gap:12px;}
+.live-clk{
+  font-family:'Space Grotesk',sans-serif;font-size:1.05rem;font-weight:500;
+  color:var(--green);background:rgba(74,222,128,0.07);
+  border:1px solid var(--border2);padding:6px 15px;border-radius:10px;letter-spacing:0.04em;
+}
+.conn{
+  display:flex;align-items:center;gap:8px;padding:7px 15px;border-radius:999px;
+  border:1px solid var(--muted);background:rgba(255,255,255,0.03);
+  font-size:0.7rem;letter-spacing:0.07em;transition:all 0.5s;
+}
+.conn.on{border-color:rgba(74,222,128,0.5);background:rgba(74,222,128,0.08);box-shadow:0 0 18px rgba(74,222,128,0.12);}
+.cdot{width:9px;height:9px;border-radius:50%;background:var(--muted);flex-shrink:0;transition:all 0.5s;}
+.conn.on .cdot{background:var(--green);box-shadow:0 0 10px var(--green2);animation:pulse 1.8s ease infinite;}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.2;}}
+
+/* SECTION LABEL */
+.slbl{font-size:0.6rem;letter-spacing:0.18em;text-transform:uppercase;color:var(--muted2);
+  margin-bottom:0.9rem;display:flex;align-items:center;gap:10px;}
+.slbl::after{content:'';flex:1;height:1px;background:var(--border);}
+
+/* SENSOR CARDS */
+.sensors{display:grid;grid-template-columns:repeat(3,1fr);gap:13px;margin-bottom:1.8rem;}
+.sc{
+  background:var(--panel);border:1px solid var(--border);border-radius:22px;
+  padding:1.7rem 1.5rem 1.4rem;position:relative;overflow:hidden;
+  transition:border-color 0.4s,transform 0.3s;
+}
+.sc:hover{transform:translateY(-2px);}
+.sc.live{border-color:var(--cb);}
+.sc::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:var(--c);opacity:0;transition:opacity 0.5s;border-radius:22px 22px 0 0;
+}
+.sc.live::before{opacity:1;}
+.sc-blob{
+  position:absolute;top:-25px;right:-25px;width:120px;height:120px;border-radius:50%;
+  background:radial-gradient(circle,var(--c),transparent 70%);
+  opacity:0;transition:opacity 0.5s;pointer-events:none;
+}
+.sc.live .sc-blob{opacity:0.07;}
+.sc-icon{font-size:1.9rem;margin-bottom:1rem;display:block;}
+.sc-lbl{font-size:0.6rem;letter-spacing:0.16em;text-transform:uppercase;color:var(--muted2);margin-bottom:0.3rem;}
+.sc-num{
+  font-family:'Space Grotesk',sans-serif;font-size:4.2rem;font-weight:700;
+  line-height:1;color:var(--c);transition:color 0.3s;letter-spacing:-0.03em;
+}
+.sc-num.off{color:rgba(107,114,128,0.3);}
+.sc-unit{font-size:1.3rem;font-weight:300;margin-left:3px;color:var(--muted2);}
+.sc-bar-wrap{margin-top:1.3rem;height:5px;background:rgba(255,255,255,0.06);border-radius:3px;overflow:hidden;}
+.sc-bar{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--c2),var(--c));width:0%;transition:width 0.9s cubic-bezier(.4,0,.2,1);}
+.sc-range{display:flex;justify-content:space-between;font-size:0.57rem;color:var(--muted);margin-top:0.35rem;letter-spacing:0.04em;}
+#sct{--c:#f87171;--c2:#dc2626;--cb:rgba(248,113,113,0.3);}
+#sch{--c:#38bdf8;--c2:#0284c7;--cb:rgba(56,189,248,0.3);}
+#scm{--c:#4ade80;--c2:#16a34a;--cb:rgba(74,222,128,0.3);}
+
+/* BOTTOM GRID */
+.bottom{display:grid;grid-template-columns:1fr 1fr 1.1fr;gap:13px;margin-bottom:2rem;}
+
+/* CROP CARD */
+.crop{
+  background:linear-gradient(145deg,rgba(15,40,15,0.9),rgba(10,20,10,0.95));
+  border:1px solid rgba(74,222,128,0.2);border-radius:22px;padding:1.6rem;
+  position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;
+}
+.crop::after{
+  content:'';position:absolute;bottom:-50px;right:-50px;width:200px;height:200px;
+  border-radius:50%;background:radial-gradient(circle,rgba(74,222,128,0.1),transparent 65%);pointer-events:none;
+}
+.crop-ey{font-size:0.58rem;letter-spacing:0.16em;text-transform:uppercase;color:var(--green);
+  display:flex;align-items:center;gap:8px;margin-bottom:0.9rem;}
+.ai-pill{background:rgba(74,222,128,0.15);color:var(--green2);font-size:0.53rem;
+  padding:2px 8px;border-radius:4px;letter-spacing:0.1em;border:1px solid rgba(74,222,128,0.2);}
+.crop-em{font-size:3.6rem;line-height:1;display:block;margin-bottom:0.5rem;}
+.crop-nm{
+  font-family:'Space Grotesk',sans-serif;font-size:2.4rem;font-weight:700;
+  letter-spacing:-0.02em;color:var(--text);line-height:1.1;min-height:3rem;transition:all 0.4s;
+}
+.crop-nm.empty{font-size:1.1rem;font-weight:300;color:var(--muted2);font-family:'Outfit',sans-serif;letter-spacing:0;}
+.crop-hint{font-size:0.7rem;color:var(--muted2);margin-top:0.35rem;}
+.chips{display:flex;gap:5px;flex-wrap:wrap;margin-top:1rem;}
+.chip{font-size:0.56rem;letter-spacing:0.04em;padding:3px 9px;border-radius:999px;
+  background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);color:var(--muted2);}
+
+/* LOG CARD */
+.logc{
+  background:var(--panel);border:1px solid var(--border);border-radius:22px;
+  padding:1.4rem;display:flex;flex-direction:column;
+}
+.log-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:0.9rem;}
+.log-title{font-size:0.58rem;letter-spacing:0.16em;text-transform:uppercase;color:var(--muted2);}
+.log-badge{font-family:'Space Grotesk',sans-serif;font-size:0.7rem;font-weight:500;
+  color:var(--green);background:rgba(74,222,128,0.08);border:1px solid var(--border2);padding:2px 9px;border-radius:6px;}
+.log-scroll{flex:1;overflow-y:auto;max-height:200px;}
+.log-scroll::-webkit-scrollbar{width:2px;}
+.log-scroll::-webkit-scrollbar-thumb{background:rgba(74,222,128,0.2);border-radius:2px;}
+table{width:100%;border-collapse:collapse;font-size:0.68rem;}
+thead th{text-align:left;padding:0 0.4rem 0.5rem 0;color:var(--muted);font-weight:400;
+  letter-spacing:0.08em;border-bottom:1px solid var(--border);}
+tbody td{padding:0.38rem 0.4rem 0.38rem 0;border-bottom:1px solid rgba(255,255,255,0.03);color:var(--muted2);}
+tbody tr:first-child td{color:var(--green);}
+td.v{color:var(--text);font-family:'Space Grotesk',sans-serif;font-weight:500;}
+
+/* ══ AI CHAT ════════════════════════════════════════════════════════ */
+.ai-section{margin-bottom:2rem;}
+.ai-card{
+  background:linear-gradient(145deg,rgba(10,8,20,0.95),rgba(8,5,18,0.98));
+  border:1px solid rgba(167,139,250,0.25);border-radius:22px;padding:1.6rem;
+  position:relative;overflow:hidden;
+}
+.ai-card::before{
+  content:'';position:absolute;top:-40px;right:-40px;width:180px;height:180px;
+  border-radius:50%;background:radial-gradient(circle,rgba(167,139,250,0.1),transparent 65%);pointer-events:none;
+}
+.ai-header{display:flex;align-items:center;gap:12px;margin-bottom:1.3rem;}
+.ai-icon{
+  width:38px;height:38px;border-radius:10px;font-size:1.2rem;
+  background:linear-gradient(135deg,#a78bfa,#7c3aed);
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 0 20px rgba(167,139,250,0.4);flex-shrink:0;
+}
+.ai-title{font-family:'Space Grotesk',sans-serif;font-size:1rem;font-weight:600;color:var(--text);}
+.ai-sub{font-size:0.65rem;color:var(--muted2);margin-top:1px;}
+.ai-powered{
+  margin-left:auto;font-size:0.56rem;letter-spacing:0.1em;text-transform:uppercase;
+  color:#a78bfa;background:rgba(167,139,250,0.1);border:1px solid rgba(167,139,250,0.2);
+  padding:3px 10px;border-radius:6px;
+}
+
+/* chat messages */
+.chat-box{
+  min-height:160px;max-height:300px;overflow-y:auto;
+  margin-bottom:1rem;display:flex;flex-direction:column;gap:10px;
+  padding-right:4px;
+}
+.chat-box::-webkit-scrollbar{width:2px;}
+.chat-box::-webkit-scrollbar-thumb{background:rgba(167,139,250,0.2);border-radius:2px;}
+
+.msg{display:flex;gap:10px;animation:msgIn 0.3s ease;}
+@keyframes msgIn{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+.msg-icon{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:0.85rem;flex-shrink:0;margin-top:2px;}
+.msg.user .msg-icon{background:rgba(74,222,128,0.15);border:1px solid rgba(74,222,128,0.2);}
+.msg.ai   .msg-icon{background:rgba(167,139,250,0.15);border:1px solid rgba(167,139,250,0.2);}
+.msg-bubble{
+  flex:1;padding:10px 14px;border-radius:14px;font-size:0.8rem;line-height:1.6;
+}
+.msg.user .msg-bubble{background:rgba(74,222,128,0.08);border:1px solid rgba(74,222,128,0.15);color:var(--text);}
+.msg.ai   .msg-bubble{background:rgba(167,139,250,0.08);border:1px solid rgba(167,139,250,0.15);color:var(--muted3);}
+
+/* typing indicator */
+.typing{display:none;gap:10px;align-items:center;}
+.typing.show{display:flex;}
+.typing-icon{width:28px;height:28px;border-radius:8px;background:rgba(167,139,250,0.15);
+  border:1px solid rgba(167,139,250,0.2);display:flex;align-items:center;justify-content:center;font-size:0.85rem;}
+.dots{display:flex;gap:4px;padding:12px 14px;background:rgba(167,139,250,0.08);
+  border:1px solid rgba(167,139,250,0.15);border-radius:14px;}
+.dot{width:6px;height:6px;border-radius:50%;background:#a78bfa;animation:dotpulse 1.2s ease infinite;}
+.dot:nth-child(2){animation-delay:0.2s;}
+.dot:nth-child(3){animation-delay:0.4s;}
+@keyframes dotpulse{0%,100%{opacity:0.3;transform:scale(0.8);}50%{opacity:1;transform:scale(1.1);}}
+
+/* input row */
+.ai-input-row{display:flex;gap:10px;}
+.ai-input{
+  flex:1;background:rgba(255,255,255,0.04);border:1px solid rgba(167,139,250,0.2);
+  border-radius:12px;padding:10px 16px;color:var(--text);font-family:'Outfit',sans-serif;
+  font-size:0.82rem;outline:none;transition:border-color 0.3s;
+}
+.ai-input::placeholder{color:var(--muted);}
+.ai-input:focus{border-color:rgba(167,139,250,0.5);background:rgba(255,255,255,0.05);}
+.ai-send{
+  padding:10px 20px;background:linear-gradient(135deg,#a78bfa,#7c3aed);
+  border:none;border-radius:12px;color:#fff;font-family:'Outfit',sans-serif;
+  font-size:0.82rem;font-weight:500;cursor:pointer;transition:all 0.2s;white-space:nowrap;
+  display:flex;align-items:center;gap:6px;
+}
+.ai-send:hover{opacity:0.88;transform:translateY(-1px);}
+.ai-send:active{transform:scale(0.97);}
+.ai-send:disabled{opacity:0.4;cursor:not-allowed;transform:none;}
+
+/* quick prompts */
+.quick-prompts{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:1rem;}
+.qp{
+  font-size:0.68rem;padding:5px 12px;border-radius:999px;cursor:pointer;
+  background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.1);
+  color:var(--muted3);transition:all 0.2s;
+}
+.qp:hover{background:rgba(167,139,250,0.1);border-color:rgba(167,139,250,0.3);color:var(--text);}
+
+/* FOOTER */
+footer{
+  border-top:1px solid var(--border);padding:0.8rem 0 1.5rem;
+  display:flex;align-items:center;gap:1.1rem;flex-wrap:wrap;
+  font-size:0.58rem;color:var(--muted);letter-spacing:0.06em;
+}
+.fd{width:3px;height:3px;border-radius:50%;background:var(--border2);flex-shrink:0;}
+footer b{color:var(--muted2);}
+footer a{color:var(--green);text-decoration:none;}
+
+/* ANIMATIONS */
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px);}to{opacity:1;transform:translateY(0);}}
+.sc{animation:fadeUp 0.5s ease both;}
+.sc:nth-child(1){animation-delay:.05s;}.sc:nth-child(2){animation-delay:.1s;}.sc:nth-child(3){animation-delay:.15s;}
+.crop,.logc,.ai-card{animation:fadeUp 0.5s ease 0.18s both;}
+
+/* RESPONSIVE */
+@media(max-width:900px){
+  .bottom{grid-template-columns:1fr 1fr;}
+  .logc{grid-column:span 2;}
+}
+@media(max-width:640px){
+  .sensors{grid-template-columns:1fr 1fr;}
+  .bottom{grid-template-columns:1fr;}
+  .logc{grid-column:span 1;}
+  .sc:nth-child(3){grid-column:span 2;}
+  .sc-num{font-size:3.2rem;}
+}
+@media(max-width:420px){
+  .sensors{grid-template-columns:1fr;}
+  .sc:nth-child(3){grid-column:span 1;}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- HEADER -->
+<header>
+  <div class="brand">
+    <div class="brand-icon">🌿</div>
+    <div>
+      <div class="brand-name">Crop<span>Sense</span> AI</div>
+      <div class="brand-sub">Smart Agriculture · Arduino + Gemini AI</div>
+    </div>
+  </div>
+  <div class="hdr-r">
+    <div class="live-clk" id="clk">00:00:00</div>
+    <div class="conn" id="conn">
+      <div class="cdot"></div>
+      <span id="ctxt">Connecting…</span>
+    </div>
+  </div>
+</header>
+
+<!-- SENSORS -->
+<div class="slbl">Live Sensor Readings</div>
+<div class="sensors">
+  <div class="sc" id="sct">
+    <div class="sc-blob"></div>
+    <span class="sc-icon">🌡️</span>
+    <div class="sc-lbl">Temperature</div>
+    <div class="sc-num off" id="vt">0<span class="sc-unit">°C</span></div>
+    <div class="sc-bar-wrap"><div class="sc-bar" id="bt"></div></div>
+    <div class="sc-range"><span>0°C</span><span>DHT11</span><span>50°C</span></div>
+  </div>
+  <div class="sc" id="sch">
+    <div class="sc-blob"></div>
+    <span class="sc-icon">💧</span>
+    <div class="sc-lbl">Humidity</div>
+    <div class="sc-num off" id="vh">0<span class="sc-unit">%</span></div>
+    <div class="sc-bar-wrap"><div class="sc-bar" id="bh"></div></div>
+    <div class="sc-range"><span>0%</span><span>DHT11</span><span>100%</span></div>
+  </div>
+  <div class="sc" id="scm">
+    <div class="sc-blob"></div>
+    <span class="sc-icon">🌱</span>
+    <div class="sc-lbl">Soil Moisture</div>
+    <div class="sc-num off" id="vm">0<span class="sc-unit">%</span></div>
+    <div class="sc-bar-wrap"><div class="sc-bar" id="bm"></div></div>
+    <div class="sc-range"><span>Dry 0%</span><span id="rawlbl">raw: 0</span><span>Wet 100%</span></div>
+  </div>
+</div>
+
+<!-- BOTTOM ROW -->
+<div class="slbl">Crop Recommendation &amp; Log</div>
+<div class="bottom">
+  <div class="crop">
+    <div>
+      <div class="crop-ey">🤖 AI Recommendation <span class="ai-pill">RANDOM FOREST</span></div>
+      <span class="crop-em" id="cem">🌱</span>
+      <div class="crop-nm empty" id="cnm">Awaiting sensor data…</div>
+      <div class="crop-hint" id="chnt">Connect your Arduino to begin</div>
+    </div>
+    <div class="chips">
+      <div class="chip">N=90</div><div class="chip">P=40</div><div class="chip">K=40</div>
+      <div class="chip">pH=6.5</div><div class="chip">Rain=100mm</div>
+    </div>
+  </div>
+  <div class="logc">
+    <div class="log-top">
+      <div class="log-title">📋 Live Log</div>
+      <div class="log-badge" id="lcnt">0 readings</div>
+    </div>
+    <div class="log-scroll">
+      <table>
+        <thead><tr><th>Time</th><th>Temp</th><th>Hum</th><th>Moist</th><th>Crop</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- AI CHAT -->
+<div class="ai-section">
+  <div class="slbl">Gemini AI Assistant</div>
+  <div class="ai-card">
+    <div class="ai-header">
+      <div class="ai-icon">✨</div>
+      <div>
+        <div class="ai-title">Ask your AI Farm Assistant</div>
+        <div class="ai-sub">Powered by your live sensor data + Google Gemini</div>
+      </div>
+      <div class="ai-powered">Gemini 1.5 Flash</div>
+    </div>
+
+    <!-- Quick prompts -->
+    <div class="quick-prompts">
+      <div class="qp" onclick="quickAsk(this)">Which crop should I plant right now?</div>
+      <div class="qp" onclick="quickAsk(this)">Analyse my current sensor readings</div>
+      <div class="qp" onclick="quickAsk(this)">Is my soil moisture good?</div>
+      <div class="qp" onclick="quickAsk(this)">Explain how this system works</div>
+      <div class="qp" onclick="quickAsk(this)">What is Random Forest algorithm?</div>
+      <div class="qp" onclick="quickAsk(this)">What are all 22 crops you support?</div>
+      <div class="qp" onclick="quickAsk(this)">Explain N P K and pH in farming</div>
+      <div class="qp" onclick="quickAsk(this)">How can I improve my crop yield?</div>
+    </div>
+
+    <!-- Chat messages -->
+    <div class="chat-box" id="chat-box">
+      <div class="msg ai">
+        <div class="msg-icon">✨</div>
+        <div class="msg-bubble">👋 Hello! I'm <b>CropSense AI</b>, powered by Google Gemini. I can see your <b>live sensor readings</b> in real time — temperature, humidity, and soil moisture directly from your Arduino. Ask me anything: which crop to plant, what your readings mean, how the system works, or farming advice. Click any quick button below or type your own question!</div>
+      </div>
+    </div>
+
+    <!-- Typing indicator -->
+    <div class="typing" id="typing">
+      <div class="typing-icon">✨</div>
+      <div class="dots">
+        <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+      </div>
+    </div>
+
+    <!-- Input -->
+    <div class="ai-input-row">
+      <input class="ai-input" id="ai-inp" type="text" placeholder="Ask about your crops, soil, or weather conditions…" />
+      <button class="ai-send" id="ai-btn" onclick="sendMsg()">
+        <span>Ask AI</span> <span>↗</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <div class="fd"></div><span>Polling every <b>1 second</b></span>
+  <div class="fd"></div><span>ML: <b>Random Forest · 22 crops</b></span>
+  <div class="fd"></div><span>AI: <b>Google Gemini 1.5 Flash</b></span>
+  <div class="fd"></div><span>Last update: <b id="lupd">—</b></span>
+  <div class="fd"></div><span>Debug: <a href="/debug" target="_blank">localhost:5000/debug</a></span>
+</footer>
+</div>
+
+<script>
+const ICONS={rice:'🌾',maize:'🌽',chickpea:'🫘',kidneybeans:'🫘',pigeonpeas:'🌿',
+  mothbeans:'🌿',mungbean:'🌱',blackgram:'🌿',lentil:'🫘',pomegranate:'🍎',
+  banana:'🍌',mango:'🥭',grapes:'🍇',watermelon:'🍉',muskmelon:'🍈',
+  apple:'🍎',orange:'🍊',papaya:'🍈',coconut:'🥥',cotton:'🌸',jute:'🌿',coffee:'☕'};
+
+let count=0;
+const f=v=>parseFloat(v).toFixed(1);
+const ts=()=>new Date().toLocaleTimeString('en-IN',{hour12:false});
+
+setInterval(()=>document.getElementById('clk').textContent=ts(),1000);
+
+function setNum(id,val,unit,off){
+  const e=document.getElementById(id);
+  e.innerHTML=f(val)+'<span class="sc-unit">'+unit+'</span>';
+  e.classList.toggle('off',off);
+}
+function setBar(id,pct){document.getElementById(id).style.width=Math.min(100,Math.max(0,pct))+'%';}
+
+async function poll(){
+  try{
+    const d=await(await fetch('/sensor-data')).json();
+    const live=d.arduino_connected, off=!live;
+    const conn=document.getElementById('conn');
+    conn.classList.toggle('on',live);
+    document.getElementById('ctxt').textContent=live?'Arduino connected':'Arduino not connected';
+    setNum('vt',d.temperature,'°C',off);
+    setNum('vh',d.humidity,'%',off);
+    setNum('vm',d.soil_moisture,'%',off);
+    document.getElementById('rawlbl').textContent='raw: '+(d.soil_raw||0);
+    setBar('bt',(d.temperature/50)*100);
+    setBar('bh',d.humidity);
+    setBar('bm',d.soil_moisture);
+    ['sct','sch','scm'].forEach(id=>document.getElementById(id).classList.toggle('live',live));
+    const key=(d.recommended_crop||'').toLowerCase().trim();
+    const cnm=document.getElementById('cnm');
+    if(!live||!key||key==='—'){
+      cnm.textContent='Awaiting sensor data…';cnm.className='crop-nm empty';
+      document.getElementById('cem').textContent='🌱';
+      document.getElementById('chnt').textContent='Connect your Arduino to begin';
+    }else{
+      cnm.textContent=d.recommended_crop;cnm.className='crop-nm';
+      document.getElementById('cem').textContent=ICONS[key]||'🌱';
+      document.getElementById('chnt').textContent='Based on live sensor readings';
+    }
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${ts()}</td><td class="v">${f(d.temperature)}°C</td><td class="v">${f(d.humidity)}%</td><td class="v">${f(d.soil_moisture)}%</td><td class="v">${d.recommended_crop||'—'}</td>`;
+    const tb=document.getElementById('tbody');
+    tb.prepend(tr);
+    while(tb.rows.length>60)tb.deleteRow(tb.rows.length-1);
+    document.getElementById('lcnt').textContent=(++count)+' readings';
+    document.getElementById('lupd').textContent=ts();
+  }catch(e){document.getElementById('ctxt').textContent='Server unreachable';}
+}
+poll();setInterval(poll,1000);
+
+/* ── AI CHAT ── */
+function addMsg(role,text){
+  const box=document.getElementById('chat-box');
+  const div=document.createElement('div');
+  div.className='msg '+role;
+  div.innerHTML=`<div class="msg-icon">${role==='user'?'👤':'✨'}</div><div class="msg-bubble">${text}</div>`;
+  box.appendChild(div);
+  box.scrollTop=box.scrollHeight;
+}
+
+function quickAsk(el){
+  document.getElementById('ai-inp').value=el.textContent;
+  sendMsg();
+}
+
+async function sendMsg(){
+  const inp=document.getElementById('ai-inp');
+  const btn=document.getElementById('ai-btn');
+  const q=inp.value.trim();
+  if(!q)return;
+  inp.value='';
+  btn.disabled=true;
+  addMsg('user',q);
+  document.getElementById('typing').classList.add('show');
+  const box=document.getElementById('chat-box');
+  box.scrollTop=box.scrollHeight;
+  try{
+    const res=await fetch('/ask-ai',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({question:q})
+    });
+    const data=await res.json();
+    document.getElementById('typing').classList.remove('show');
+    addMsg('ai',data.answer);
+  }catch(e){
+    document.getElementById('typing').classList.remove('show');
+    addMsg('ai','Sorry, could not reach the AI. Make sure app.py is running.');
+  }
+  btn.disabled=false;
+  inp.focus();
+}
+
+document.getElementById('ai-inp').addEventListener('keydown',e=>{
+  if(e.key==='Enter')sendMsg();
+});
+</script>
+</body>
+</html>
