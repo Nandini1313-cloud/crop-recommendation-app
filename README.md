@@ -12,9 +12,7 @@
 | ☁️ **Cloud Run (GCP)** | https://crop-app-492409.run.app |
 
 > ✅ Click the link above to see the app live — no installation needed!
-
 ---
-
 ## 📸 Screenshots
 
 > *(Add screenshots of your app here)*
